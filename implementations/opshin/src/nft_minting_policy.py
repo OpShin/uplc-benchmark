@@ -15,7 +15,7 @@ def int_to_bs(n: int) -> List[int]:
 
 
 def derive_nft_name(ref: TxOutRef) -> TokenName:
-    return ref.id.tx_id + bytes(int_to_bs(ref.idx))
+    return ref.id + bytes(int_to_bs(ref.idx))
 
 
 def validator(initial_spend: TxOutRef, context: ScriptContext) -> None:
@@ -25,7 +25,7 @@ def validator(initial_spend: TxOutRef, context: ScriptContext) -> None:
     else:
         assert False, "Invalid purpose"
 
-    minted_names = context.tx_info.mint[own_symbol].items()
+    minted_names = context.transaction.mint[own_symbol].items()
     assert len(minted_names) == 1, "Minted ore than one NFT name"
     minted_nft_name, minted_nft_amount = minted_names[0]
 
@@ -35,5 +35,5 @@ def validator(initial_spend: TxOutRef, context: ScriptContext) -> None:
     ), "Minted NFT name does not match derived name"
 
     assert any(
-        [initial_spend == inp.out_ref for inp in context.tx_info.inputs]
+        [initial_spend == inp.out_ref for inp in context.transaction.inputs]
     ), "Initial spent is not spent"

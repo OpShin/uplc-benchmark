@@ -70,34 +70,35 @@ def check_swap(
     ) * (new_b * fee_den - get_diff(new_b, old_b) * fee_num)
 
 
-def validator(
-    input_datum_raw: List[Anything], redeemer: int, context: ScriptContext
-) -> None:
-    input_datum: DexDatum = decode_dex_datum(input_datum_raw)
-
+def validator(context: ScriptContext) -> None:
     purpose = context.purpose
     if isinstance(purpose, Spending):
         own_input_ref = purpose.tx_out_ref
     else:
         assert False, "Invalid purpose"
 
-    own_input = [inp for inp in context.tx_info.inputs if inp.out_ref == own_input_ref][
-        0
-    ]
+    redeemer: int = context.redeemer
+    own_input_info = [
+        inp for inp in context.transaction.inputs if inp.out_ref == own_input_ref
+    ][0]
+    input_datum_raw: List[Anything] = resolve_datum_unsafe(
+        own_input_info.resolved, context.transaction
+    )
+    input_datum: DexDatum = decode_dex_datum(input_datum_raw)
 
     own_output = [
         out
-        for out in context.tx_info.outputs
+        for out in context.transaction.outputs
         if quantity_of_asset(out.value, input_datum.pool_nft) == 1
     ][0]
 
     # lp name == nft name
     new_minted_lp = quantity_of(
-        context.tx_info.mint, input_datum.lp_token, input_datum.pool_nft.name
+        context.transaction.mint, input_datum.lp_token, input_datum.pool_nft.name
     )
 
-    in_a_amount = quantity_of_asset(own_input.resolved.value, input_datum.token_a)
-    in_b_amount = quantity_of_asset(own_input.resolved.value, input_datum.token_b)
+    in_a_amount = quantity_of_asset(own_input_info.resolved.value, input_datum.token_a)
+    in_b_amount = quantity_of_asset(own_input_info.resolved.value, input_datum.token_b)
 
     out_a_amount = quantity_of_asset(own_output.value, input_datum.token_a)
     out_b_amount = quantity_of_asset(own_output.value, input_datum.token_b)
@@ -109,7 +110,7 @@ def validator(
         assert False, "Missing inline output datum"
     output_datum = decode_dex_datum(out_datum_raw)
 
-    assert quantity_of_asset(own_input.resolved.value, input_datum.pool_nft) == 1
+    assert quantity_of_asset(own_input_info.resolved.value, input_datum.pool_nft) == 1
     own_output_reference_script = own_output.reference_script
     assert isinstance(own_output_reference_script, NoScriptHash)
     assert input_datum.token_a == output_datum.token_a

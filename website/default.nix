@@ -12,7 +12,7 @@
         { echo - plutus-tx: ${findCabalVersion "plutus-tx"}
           echo - plutarch: ${findCabalVersion "plutarch"}
           echo - aiken: $(${config.libAiken.packages.aiken}/bin/aiken --version | cut -d ' ' -f 2)
-          echo - opshin: $(${pkgs.opshin}/bin/opshin --version | cut -d ' ' -f 2)
+          echo - opshin: $(${self'.packages.opshin-compiler}/bin/opshin --version | cut -d ' ' -f 2)
         } > $out
       '';
     in

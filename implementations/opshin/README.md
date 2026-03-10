@@ -17,3 +17,5 @@ Only for development
 ```console
 make
 ```
+
+The Nix shell/package pins `opshin` to `0.27.2`.

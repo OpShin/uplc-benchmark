@@ -1,20 +1,21 @@
 OPSHIN_FLAGS := -fconstant-folding
+OPSHIN_BUILD := opshin build
 
 build/lp_minting_policy: src/lp_minting_policy.py
 	rm -rf $@
-	opshin build minting $^ $(OPSHIN_FLAGS)
+	$(OPSHIN_BUILD) $^ --parameters 1 -o $@ $(OPSHIN_FLAGS)
 
 build/nft_minting_policy: src/nft_minting_policy.py
 	rm -rf $@
-	opshin build minting $^ $(OPSHIN_FLAGS)
+	$(OPSHIN_BUILD) $^ --parameters 1 -o $@ $(OPSHIN_FLAGS)
 
 build/nft_marketplace_validator: src/nft_marketplace_validator.py
 	rm -rf $@
-	opshin build spending $^ $(OPSHIN_FLAGS)
+	$(OPSHIN_BUILD) $^ -o $@ $(OPSHIN_FLAGS)
 
 build/pool_validator: src/pool_validator.py
 	rm -rf $@
-	opshin build spending $^ $(OPSHIN_FLAGS)
+	$(OPSHIN_BUILD) $^ -o $@ $(OPSHIN_FLAGS)
 
 
 .DEFAULT_GOAL := all

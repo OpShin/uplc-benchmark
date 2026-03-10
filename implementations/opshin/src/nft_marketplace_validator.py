@@ -52,28 +52,28 @@ def valid_output(
     )
 
 
-def validator(
-    datum: NftMarketplaceDatum, redeemer: NftMarketplaceRedeemer, context: ScriptContext
-) -> None:
-    assert len(datum) == 3, "Invalid datum"
-
+def validator(context: ScriptContext) -> None:
     purpose = context.purpose
     if isinstance(purpose, Spending):
         own_input = purpose.tx_out_ref
     else:
         assert False, "Invalid purpose"
 
+    datum: NftMarketplaceDatum = own_datum_unsafe(context)
+    redeemer: NftMarketplaceRedeemer = context.redeemer
+    assert len(datum) == 3, "Invalid datum"
+
     if redeemer == NftMarketplaceRedeemerBuy:
         has_valid_payment = any(
             [
                 valid_output(output, datum, own_input)
-                for output in context.tx_info.outputs
+                for output in context.transaction.outputs
             ]
         )
 
         assert has_valid_payment
     elif redeemer == NftMarketplaceRedeemerCancel:
-        is_signed = datum_cancel_key(datum) in context.tx_info.signatories
+        is_signed = datum_cancel_key(datum) in context.transaction.signatories
         assert is_signed
     else:
         assert False, "Invalid redeemer"
