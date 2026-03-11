@@ -9,26 +9,6 @@ class AssetClass(PlutusData):
     name: TokenName
 
 
-@dataclass()
-class DexDatum(PlutusData):
-    token_a: AssetClass
-    token_b: AssetClass
-    pool_nft: AssetClass
-    lp_token: PolicyId
-    minted_lp_tokens: int
-    swap_fee: int
-
-
-def decode_dex_datum(raw: List[Anything]) -> DexDatum:
-    token_a: AssetClass = raw[0]
-    token_b: AssetClass = raw[1]
-    pool_nft: AssetClass = raw[2]
-    lp_token: PolicyId = raw[3]
-    minted_lp_tokens: int = raw[4]
-    swap_fee: int = raw[5]
-    return DexDatum(token_a, token_b, pool_nft, lp_token, minted_lp_tokens, swap_fee)
-
-
 DexRedeemerSwap: int = 0
 DexRedeemerDepositLiquidity: int = 1
 DexRedeemerWithdrawLiquidity: int = 2
@@ -70,80 +50,80 @@ def check_swap(
     ) * (new_b * fee_den - get_diff(new_b, old_b) * fee_num)
 
 
+def find_own_output(outputs: List[TxOut], pool_nft: AssetClass) -> TxOut:
+    for output in outputs:
+        if quantity_of_asset(output.value, pool_nft) == 1:
+            return output
+    assert False, "Missing own output"
+    return outputs[0]
+
+
 def validator(context: ScriptContext) -> None:
+    tx = context.transaction
     purpose = context.purpose
     if isinstance(purpose, Spending):
-        own_input_ref = purpose.tx_out_ref
+        own_input = own_spent_utxo(tx.inputs, purpose)
     else:
         assert False, "Invalid purpose"
 
     redeemer: int = context.redeemer
-    own_input_info = [
-        inp for inp in context.transaction.inputs if inp.out_ref == own_input_ref
-    ][0]
-    input_datum_raw: List[Anything] = resolve_datum_unsafe(
-        own_input_info.resolved, context.transaction
-    )
-    input_datum: DexDatum = decode_dex_datum(input_datum_raw)
+    input_datum_raw: List[Anything] = resolve_datum_unsafe(own_input, tx)
+    token_a: AssetClass = input_datum_raw[0]
+    token_b: AssetClass = input_datum_raw[1]
+    pool_nft: AssetClass = input_datum_raw[2]
+    lp_token: PolicyId = input_datum_raw[3]
+    minted_lp_tokens: int = input_datum_raw[4]
+    swap_fee: int = input_datum_raw[5]
 
-    own_output = [
-        out
-        for out in context.transaction.outputs
-        if quantity_of_asset(out.value, input_datum.pool_nft) == 1
-    ][0]
+    own_output = find_own_output(tx.outputs, pool_nft)
 
     # lp name == nft name
-    new_minted_lp = quantity_of(
-        context.transaction.mint, input_datum.lp_token, input_datum.pool_nft.name
-    )
+    new_minted_lp = quantity_of(tx.mint, lp_token, pool_nft.name)
 
-    in_a_amount = quantity_of_asset(own_input_info.resolved.value, input_datum.token_a)
-    in_b_amount = quantity_of_asset(own_input_info.resolved.value, input_datum.token_b)
+    in_a_amount = quantity_of_asset(own_input.value, token_a)
+    in_b_amount = quantity_of_asset(own_input.value, token_b)
 
-    out_a_amount = quantity_of_asset(own_output.value, input_datum.token_a)
-    out_b_amount = quantity_of_asset(own_output.value, input_datum.token_b)
+    out_a_amount = quantity_of_asset(own_output.value, token_a)
+    out_b_amount = quantity_of_asset(own_output.value, token_b)
 
     out_datum_some = own_output.datum
     if isinstance(out_datum_some, SomeOutputDatum):
         out_datum_raw: List[Anything] = out_datum_some.datum
     else:
         assert False, "Missing inline output datum"
-    output_datum = decode_dex_datum(out_datum_raw)
+    out_token_a: AssetClass = out_datum_raw[0]
+    out_token_b: AssetClass = out_datum_raw[1]
+    out_pool_nft: AssetClass = out_datum_raw[2]
+    out_lp_token: PolicyId = out_datum_raw[3]
+    out_minted_lp_tokens: int = out_datum_raw[4]
+    out_swap_fee: int = out_datum_raw[5]
 
-    assert quantity_of_asset(own_input_info.resolved.value, input_datum.pool_nft) == 1
+    assert quantity_of_asset(own_input.value, pool_nft) == 1
     own_output_reference_script = own_output.reference_script
     assert isinstance(own_output_reference_script, NoScriptHash)
-    assert input_datum.token_a == output_datum.token_a
-    assert input_datum.token_b == output_datum.token_b
-    assert input_datum.pool_nft == output_datum.pool_nft
-    assert input_datum.lp_token == output_datum.lp_token
-    assert input_datum.swap_fee == output_datum.swap_fee
+    assert token_a == out_token_a
+    assert token_b == out_token_b
+    assert pool_nft == out_pool_nft
+    assert lp_token == out_lp_token
+    assert swap_fee == out_swap_fee
 
     if redeemer == DexRedeemerDepositLiquidity:
-        assert (
-            input_datum.minted_lp_tokens + new_minted_lp
-            == output_datum.minted_lp_tokens
-        )
+        assert minted_lp_tokens + new_minted_lp == out_minted_lp_tokens
         assert new_minted_lp > 0
         assert (
-            output_datum.minted_lp_tokens * output_datum.minted_lp_tokens
-            <= out_a_amount * out_b_amount
+            out_minted_lp_tokens * out_minted_lp_tokens <= out_a_amount * out_b_amount
         )
     elif redeemer == DexRedeemerWithdrawLiquidity:
-        assert (
-            input_datum.minted_lp_tokens + new_minted_lp
-            == output_datum.minted_lp_tokens
-        )
+        assert minted_lp_tokens + new_minted_lp == out_minted_lp_tokens
         assert new_minted_lp < 0
         assert (
-            output_datum.minted_lp_tokens * output_datum.minted_lp_tokens
-            <= out_a_amount * out_b_amount
+            out_minted_lp_tokens * out_minted_lp_tokens <= out_a_amount * out_b_amount
         )
     elif redeemer == DexRedeemerSwap:
-        assert input_datum.minted_lp_tokens == output_datum.minted_lp_tokens
+        assert minted_lp_tokens == out_minted_lp_tokens
         assert new_minted_lp == 0
         assert check_swap(
-            input_datum.swap_fee,
+            swap_fee,
             in_a_amount,
             in_b_amount,
             out_a_amount,

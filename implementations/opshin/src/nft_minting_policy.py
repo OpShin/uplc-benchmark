@@ -2,20 +2,9 @@
 from opshin.prelude import *
 
 
-def int_to_bs(n: int) -> List[int]:
-    acc: List[int] = []
-    while n != 0:
-        if n < 256:
-            acc = acc + [n]
-            n = 0
-        else:
-            acc = acc + [n % 256]
-            n = n // 256
-    return acc
-
-
 def derive_nft_name(ref: TxOutRef) -> TokenName:
-    return ref.id + bytes(int_to_bs(ref.idx))
+    assert ref.idx < 256, "TxOutRef idx too large"
+    return ref.id + bytes([ref.idx])
 
 
 def validator(context: ScriptContext) -> None:

@@ -12,47 +12,23 @@ NftMarketplaceRedeemerCancel = 1
 NftMarketplaceDatum = List[Anything]
 
 
-def datum_price(datum: NftMarketplaceDatum) -> Value:
-    x: Value = datum[0]
-    return x
-
-
-def datum_address(datum: NftMarketplaceDatum) -> Address:
-    x: Address = datum[1]
-    return x
-
-
-def datum_cancel_key(datum: NftMarketplaceDatum) -> PubKeyHash:
-    x: PubKeyHash = datum[2]
-    return x
-
-
-def inline_datum_eq(datum: OutputDatum, expected: Anything) -> bool:
-    if isinstance(datum, SomeOutputDatum):
-        inline_datum: Datum = datum.datum
-        return equals_data(inline_datum, expected)
-    else:
-        return False
-
-
-def value_eq(lhs: Value, rhs: Value) -> bool:
-    lhs_data: Anything = lhs
-    rhs_data: Anything = rhs
-    return equals_data(lhs_data, rhs_data)
-
-
-def valid_output(
-    output: TxOut, datum: NftMarketplaceDatum, own_input: TxOutRef
+def has_valid_payment(
+    outputs: List[TxOut], address: Address, price: Value, own_input: TxOutRef
 ) -> bool:
     own_input_data: Anything = own_input
-    return (
-        output.address == datum_address(datum)
-        and value_eq(output.value, datum_price(datum))
-        and inline_datum_eq(output.datum, own_input_data)
-    )
+    price_data: Anything = price
+    for output in outputs:
+        if output.address == address and equals_data(output.value, price_data):
+            output_datum = output.datum
+            if isinstance(output_datum, SomeOutputDatum) and equals_data(
+                output_datum.datum, own_input_data
+            ):
+                return True
+    return False
 
 
 def validator(context: ScriptContext) -> None:
+    tx = context.transaction
     purpose = context.purpose
     if isinstance(purpose, Spending):
         own_input = purpose.tx_out_ref
@@ -62,18 +38,14 @@ def validator(context: ScriptContext) -> None:
     datum: NftMarketplaceDatum = own_datum_unsafe(context)
     redeemer: NftMarketplaceRedeemer = context.redeemer
     assert len(datum) == 3, "Invalid datum"
+    price: Value = datum[0]
+    address: Address = datum[1]
+    cancel_key: PubKeyHash = datum[2]
 
     if redeemer == NftMarketplaceRedeemerBuy:
-        has_valid_payment = any(
-            [
-                valid_output(output, datum, own_input)
-                for output in context.transaction.outputs
-            ]
-        )
-
-        assert has_valid_payment
+        assert has_valid_payment(tx.outputs, address, price, own_input)
     elif redeemer == NftMarketplaceRedeemerCancel:
-        is_signed = datum_cancel_key(datum) in context.transaction.signatories
+        is_signed = cancel_key in tx.signatories
         assert is_signed
     else:
         assert False, "Invalid redeemer"
