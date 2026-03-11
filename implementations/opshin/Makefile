@@ -1,4 +1,4 @@
-OPSHIN_FLAGS := -fconstant-folding
+OPSHIN_FLAGS := -O3
 OPSHIN_BUILD := opshin build
 
 build/lp_minting_policy: src/lp_minting_policy.py
