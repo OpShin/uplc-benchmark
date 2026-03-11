@@ -7,7 +7,7 @@ build/lp_minting_policy: src/lp_minting_policy.py
 
 build/nft_minting_policy: src/nft_minting_policy.py
 	rm -rf $@
-	$(OPSHIN_BUILD) $^ --parameters 1 -o $@ $(OPSHIN_FLAGS)
+	$(OPSHIN_BUILD) $^ -o $@ $(OPSHIN_FLAGS)
 
 build/nft_marketplace_validator: src/nft_marketplace_validator.py
 	rm -rf $@

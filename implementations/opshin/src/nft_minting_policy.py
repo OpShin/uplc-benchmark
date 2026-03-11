@@ -18,13 +18,14 @@ def derive_nft_name(ref: TxOutRef) -> TokenName:
     return ref.id + bytes(int_to_bs(ref.idx))
 
 
-def validator(initial_spend: TxOutRef, context: ScriptContext) -> None:
+def validator(context: ScriptContext) -> None:
     purpose = context.purpose
     if isinstance(purpose, Minting):
         own_symbol = purpose.policy_id
     else:
         assert False, "Invalid purpose"
 
+    initial_spend: TxOutRef = context.redeemer
     minted_names = context.transaction.mint[own_symbol].items()
     assert len(minted_names) == 1, "Minted ore than one NFT name"
     minted_nft_name, minted_nft_amount = minted_names[0]
